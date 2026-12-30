@@ -18,7 +18,6 @@ use crossterm::{
     event::{self, Event, KeyCode, KeyEvent},
     style::Stylize,
 };
-use humantime::format_duration;
 use pbr::ProgressBar;
 use scrypt_kdf::{DEFAULT_SCRYPT_KDF_OPTIONS, MAX_KDF_LEN, MIN_KDF_LEN};
 use std::{
@@ -76,6 +75,50 @@ enum Commands {
 
     #[command(about = "Print test vectors")]
     Test {},
+}
+
+fn format_duration(duration: Duration) -> String {
+    let secs = duration.as_secs();
+    if secs == 0 {
+        return "0s".to_string();
+    }
+
+    let years = secs / 31_557_600; // 365.25d
+    let ydays = secs % 31_557_600;
+    let months = ydays / 2_630_016; // 30.44d
+    let mdays = ydays % 2_630_016;
+    let days = mdays / 86_400;
+    let day_secs = mdays % 86_400;
+    let hours = day_secs / 3_600;
+    let minutes = day_secs % 3_600 / 60;
+    let seconds = day_secs % 60;
+
+    let mut parts = Vec::new();
+    push_plural(&mut parts, years, "year");
+    push_plural(&mut parts, months, "month");
+    push_plural(&mut parts, days, "day");
+    push_unit(&mut parts, hours, "h");
+    push_unit(&mut parts, minutes, "m");
+    push_unit(&mut parts, seconds, "s");
+    parts.join(" ")
+}
+
+fn push_plural(parts: &mut Vec<String>, value: u64, name: &str) {
+    if value == 0 {
+        return;
+    }
+
+    if value == 1 {
+        parts.push(format!("{value}{name}"));
+    } else {
+        parts.push(format!("{value}{name}s"));
+    }
+}
+
+fn push_unit(parts: &mut Vec<String>, value: u64, name: &str) {
+    if value > 0 {
+        parts.push(format!("{value}{name}"));
+    }
 }
 
 fn read_line() -> Result<String> {
@@ -245,9 +288,7 @@ fn main() {
 
             pb.finish_println(&format!(
                 "Finished in {}\n",
-                format_duration(Duration::new(start_time.elapsed().as_secs(), 0))
-                    .to_string()
-                    .cyan()
+                format_duration(Duration::new(start_time.elapsed().as_secs(), 0)).cyan()
             ));
         },
 
